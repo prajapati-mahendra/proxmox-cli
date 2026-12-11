@@ -1,0 +1,427 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tas-proxmox/create-vm",
+  "title": "VirtualMachine",
+  "description": "Declarative input document for creating a Proxmox VM via tas-proxmox.",
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "specs"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "metadata"
+        ],
+        "properties": {
+          "metadata": {
+            "required": [
+              "labels"
+            ],
+            "properties": {
+              "labels": {
+                "required": [
+                  "os"
+                ],
+                "properties": {
+                  "os": {
+                    "const": "linux"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "specs"
+        ],
+        "properties": {
+          "specs": {
+            "required": [
+              "cloud-init"
+            ],
+            "properties": {
+              "cloud-init": {
+                "required": [
+                  "username",
+                  "ciupgrade"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "metadata"
+        ],
+        "properties": {
+          "metadata": {
+            "required": [
+              "labels"
+            ],
+            "properties": {
+              "labels": {
+                "required": [
+                  "os"
+                ],
+                "properties": {
+                  "os": {
+                    "const": "windows"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "specs": {
+            "properties": {
+              "cloud-init": false
+            }
+          }
+        }
+      }
+    }
+  ],
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "const": "tpx/v1beta1"
+    },
+    "kind": {
+      "type": "string",
+      "const": "VirtualMachine"
+    },
+    "metadata": {
+      "type": "object",
+      "required": [
+        "name",
+        "proxmox",
+        "labels"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "VM name."
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 100,
+          "description": "Optional VM ID. If provided, this ID is used instead of the next available ID."
+        },
+        "proxmox": {
+          "type": "object",
+          "required": [
+            "env",
+            "node",
+            "resourceGroup"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "env": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9_-]+$",
+              "description": "Environment name whose credentials to use."
+            },
+            "node": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Cluster node to create the VM on."
+            },
+            "resourceGroup": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Proxmox resource pool to place the VM in."
+            }
+          }
+        },
+        "labels": {
+          "type": "object",
+          "required": [
+            "os",
+            "templateId",
+            "team"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "createdBy": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]+$",
+              "description": "Who created the VM. Optional; falls back to ${USER} at runtime."
+            },
+            "os": {
+              "type": "string",
+              "enum": [
+                "windows",
+                "linux"
+              ],
+              "description": "Guest OS of the template. Required. linux requires specs.cloud-init with username and ciupgrade. windows must not set specs.cloud-init."
+            },
+            "templateId": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]+$",
+              "description": "Source template ID used as a tag."
+            },
+            "team": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]+$",
+              "description": "Team the VM is created for."
+            },
+            "additionalLabels": {
+              "type": "string",
+              "description": "Comma-separated additional labels. Each part must match [a-zA-Z0-9_-]+."
+            }
+          }
+        }
+      }
+    },
+    "specs": {
+      "type": "object",
+      "required": [
+        "image",
+        "resources"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "description": "Template VM ID to clone. Accepts a numeric string or bare integer.",
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            },
+            {
+              "type": "integer",
+              "minimum": 1
+            }
+          ]
+        },
+        "cloud-init": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Cloud-init settings. Required when metadata.labels.os is linux (username, ciupgrade). Must be omitted when metadata.labels.os is windows. The password is never set here: use TPX_CLOUD_INIT_PASSWORD or the prompt.",
+          "properties": {
+            "username": {
+              "type": "string",
+              "description": "Cloud-init username (API: ciuser). Required for os: linux; must be set in the document."
+            },
+            "password": false,
+            "ssh": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "publicKey": {
+                  "type": "string",
+                  "description": "Path to SSH public key file or inline key string. URL-encoded before sending (API: sshkeys)."
+                }
+              }
+            },
+            "network": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Network settings for cloud-init. ipconfigN configures net N, which is networks[N] in specs.networks. When specs.networks is set, every ipconfigN needs a matching networks[N].",
+              "properties": {
+                "nameserver": {
+                  "type": "string",
+                  "description": "DNS nameserver IP (API: nameserver)."
+                },
+                "searchdomain": {
+                  "type": "string",
+                  "description": "DNS search domain (API: searchdomain)."
+                }
+              },
+              "patternProperties": {
+                "^ipconfig[0-9]+$": {
+                  "type": "object",
+                  "required": [
+                    "ip"
+                  ],
+                  "additionalProperties": false,
+                  "description": "IP configuration for one NIC. ipconfigN maps to netN.",
+                  "properties": {
+                    "ip": {
+                      "type": "string",
+                      "description": "IPv4 address in CIDR form (10.0.0.10/24), a plain address (10.0.0.10) with subnet, or \"dhcp\"."
+                    },
+                    "subnet": {
+                      "type": "string",
+                      "description": "Prefix length (for example 24). Required for a plain address; must not be set for CIDR or dhcp."
+                    },
+                    "gateway": {
+                      "type": "string",
+                      "description": "Default gateway. Required for a static address; must not be set for dhcp."
+                    }
+                  },
+                  "allOf": [
+                    {
+                      "if": {
+                        "required": [
+                          "ip"
+                        ],
+                        "properties": {
+                          "ip": {
+                            "pattern": "^[Dd][Hh][Cc][Pp]$"
+                          }
+                        }
+                      },
+                      "then": {
+                        "not": {
+                          "anyOf": [
+                            {
+                              "required": [
+                                "subnet"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "gateway"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "required": [
+                          "ip"
+                        ],
+                        "properties": {
+                          "ip": {
+                            "pattern": "/"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "gateway"
+                        ],
+                        "not": {
+                          "required": [
+                            "subnet"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "required": [
+                          "ip"
+                        ],
+                        "properties": {
+                          "ip": {
+                            "pattern": "^(?![Dd][Hh][Cc][Pp]$)[^/]*$"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "gateway",
+                          "subnet"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "ciupgrade": {
+              "type": "boolean",
+              "description": "Upgrade packages on first boot. Required for os: linux. Linux only (false -> 0, true -> 1; API: ciupgrade)."
+            }
+          }
+        },
+        "networks": {
+          "type": "array",
+          "description": "Virtual NICs, attached in list order: item N is net N. Optional; when omitted, the NICs cloned from the template are kept. Each item may set bridge, mac, and tag.",
+          "items": {
+            "type": "object",
+            "required": [
+              "bridge"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "bridge": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.-]{1,15}$",
+                "description": "Proxmox bridge to attach to, e.g. vmbr0 or UserVMs (API: netN bridge=...). Must exist on the target node; checked before creation."
+              },
+              "mac": {
+                "type": "string",
+                "pattern": "^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$",
+                "description": "Optional MAC address, e.g. AA:BB:CC:DD:EE:FF (API: netN macaddr=...). Proxmox generates one if omitted."
+              },
+              "tag": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4094,
+                "description": "Optional VLAN tag, 1-4094 (API: netN tag=...). Omit for an untagged NIC."
+              }
+            }
+          }
+        },
+        "resources": {
+          "type": "object",
+          "required": [
+            "memory",
+            "disk"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "cpu": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "core": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "default": 1,
+                  "description": "Number of CPU cores."
+                },
+                "socket": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "default": 1,
+                  "description": "Number of CPU sockets."
+                }
+              }
+            },
+            "memory": {
+              "description": "Main memory. Accepts \"<int>M\" (MiB), \"<int>G\" (GiB), or a bare integer (MiB).",
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*[MG]?$"
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              ]
+            },
+            "disk": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*[GM]$",
+              "description": "Disk size. Must be <int>G or <int>M. G = GiB, M = MiB. The disk is never shrunk below the template's size."
+            }
+          }
+        }
+      },
+      "description": "Compute, disk, and network settings. cloud-init is required when metadata.labels.os is linux and must be omitted when it is windows."
+    }
+  }
+}

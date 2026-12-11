@@ -1,0 +1,9 @@
+.idea
+*.iml
+bin/
+/tpx
+/tas-proxmox
+test/
+doc/
+
+.claude

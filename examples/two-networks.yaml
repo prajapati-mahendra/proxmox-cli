@@ -1,0 +1,33 @@
+apiVersion: tpx/v1beta1
+kind: VirtualMachine
+metadata:
+  name: web-02
+  proxmox:
+    env: staging
+    node: prxmx-stage01
+    resourceGroup: aftermath_admin/aftermath
+  labels:
+    os: linux
+    createdBy: alice
+    templateId: "999320"
+    team: tas
+specs:
+  image: 999320
+  networks:                          # item N -> net N
+    - bridge: vmbr0                  # net0
+    - bridge: UserVMs                # net1 (Open vSwitch bridge)
+      # tag: <vlan-id>               # optional VLAN ID, 1-4094
+  cloud-init:
+    username: ubuntu
+    network:
+      ipconfig0:                     # applies to networks[0] (vmbr0)
+        ip: dhcp
+      ipconfig1:                     # applies to networks[1] (DTPVLANS)
+        ip: dhcp
+    ciupgrade: false
+  resources:
+    cpu:
+      core: 2
+      socket: 1
+    memory: 4G
+    disk: 30G

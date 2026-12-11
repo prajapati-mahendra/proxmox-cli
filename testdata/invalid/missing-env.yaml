@@ -1,0 +1,31 @@
+apiVersion: tpx/v1beta1
+kind: VirtualMachine
+metadata:
+  name: web-01
+  proxmox:
+    node: pve1
+    resourceGroup: default-pool
+  labels:
+    os: linux
+    templateId: "9000"
+    team: platform
+    additionalLabels: web
+specs:
+  image: 9000
+  cloud-init:
+    username: ubuntu
+    ssh:
+      publicKey: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample alice@example.com
+    network:
+      ipconfig0:
+        ip: 10.0.0.10/24
+        gateway: 10.0.0.1
+      nameserver: 10.0.0.2
+      searchdomain: example.com
+    ciupgrade: false
+  resources:
+    cpu:
+      core: 2
+      socket: 1
+    memory: 4G
+    disk: 20G

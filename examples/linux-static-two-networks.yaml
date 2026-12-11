@@ -1,0 +1,37 @@
+apiVersion: tpx/v1beta1
+kind: VirtualMachine
+metadata:
+  name: lnx-static-02
+  proxmox:
+    env: staging
+    node: prxmx-stage01
+    resourceGroup: aftermath_admin/aftermath
+  labels:
+    os: linux
+    createdBy: alice
+    templateId: "999320"
+    team: tas
+specs:
+  image: 999320
+  networks:                          # item N -> net N
+    - bridge: vmbr0                  # net0
+      mac: AA:BB:CC:DD:EE:20         # use a MAC not used by any running VM
+    - bridge: UserVMs                # net1 (Open vSwitch bridge)
+      mac: AA:BB:CC:DD:EE:21
+      tag: 100                       # PLACEHOLDER: replace with the real VLAN ID
+  cloud-init:
+    username: ubuntu
+    network:
+      ipconfig0:                     # applies to networks[0] (vmbr0)
+        ip: 10.17.0.51/23            # PLACEHOLDER host address: must be free in 10.17.0.0/23 (not 10.17.0.50, the host)
+        gateway: 10.17.0.3
+      ipconfig1:                     # applies to networks[1] (UserVMs, VLAN tag above); DHCP for now
+        ip: dhcp
+      nameserver: 10.17.0.5          # DNS server seen on the guest (network.log)
+    ciupgrade: false
+  resources:
+    cpu:
+      core: 2
+      socket: 1
+    memory: 4G
+    disk: 30G

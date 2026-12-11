@@ -1,0 +1,31 @@
+apiVersion: tpx/v1beta1
+kind: VirtualMachine
+metadata:
+  name: win-static-02
+  proxmox:
+    env: staging
+    node: prxmx-stage01
+    resourceGroup: aftermath_admin/aftermath
+  labels:
+    os: windows
+    createdBy: alice
+    templateId: "9991010"
+    team: tas
+specs:
+  image: 9991010                     # Windows Server 2022 template
+  networks:                          # item N -> net N
+    - bridge: vmbr0                  # net0 (guest "Ethernet")
+      mac: AA:BB:CC:DD:EE:30         # use a MAC not used by any running VM
+    - bridge: UserVMs                # net1 (guest "Ethernet 2"), Open vSwitch bridge
+      mac: AA:BB:CC:DD:EE:31
+      tag: 100                       # PLACEHOLDER: replace with the real VLAN ID
+  # No cloud-init block: os is windows, and the template has no Cloudbase-Init.
+  # Static addresses for Windows must come from a DHCP reservation per MAC for now.
+  # Planned static values (not applied): net0 10.17.0.52/23, gateway 10.17.0.3,
+  # DNS 10.17.0.5. Add them back when a static method is chosen.
+  resources:
+    cpu:
+      core: 2
+      socket: 1
+    memory: 4G
+    disk: 40G

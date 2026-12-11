@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=schema/create-vm.json
+apiVersion: tpx/v1beta1
+kind: VirtualMachine
+metadata:
+  name: ub26test2
+  id: 107
+  proxmox:
+    env: staging
+    node: prxmx-stage01
+    resourceGroup: aftermath_admin/aftermath
+  labels:
+    os: linux
+    team: tas
+    templateId: "999320"
+    additionalLabels: test,sshkey
+specs:
+  image: 999320
+  cloud-init:
+    username: ubuntu
+    ssh:
+      publicKey: ~/.ssh/id_ed25519.pub
+    network:
+      ipconfig0:
+        ip: 10.17.1.241/24
+        gateway: 10.17.0.3
+    ciupgrade: false
+  resources:
+    cpu:
+      core: 2
+      socket: 1
+    memory: 4G
+    disk: 30G

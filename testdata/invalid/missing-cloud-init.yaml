@@ -1,0 +1,21 @@
+apiVersion: tpx/v1beta1
+kind: VirtualMachine
+metadata:
+  name: web-01
+  proxmox:
+    env: staging
+    node: pve1
+    resourceGroup: default-pool
+  labels:
+    os: linux
+    templateId: "9000"
+    team: platform
+    additionalLabels: web
+specs:
+  image: 9000
+  resources:
+    cpu:
+      core: 2
+      socket: 1
+    memory: 4G
+    disk: 20G

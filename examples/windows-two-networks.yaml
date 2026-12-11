@@ -1,0 +1,27 @@
+apiVersion: tpx/v1beta1
+kind: VirtualMachine
+metadata:
+  name: win-02
+  proxmox:
+    env: staging
+    node: prxmx-stage01
+    resourceGroup: aftermath_admin/aftermath
+  labels:
+    os: windows
+    createdBy: alice
+    templateId: "9991010"
+    team: tas
+specs:
+  image: 9991010                     # Windows Server 2022 template
+  networks:                          # item N -> net N
+    - bridge: vmbr0                  # net0
+      mac: AA:BB:CC:DD:EE:10         # fixed MAC; lets a DHCP reservation pin the IP
+    - bridge: UserVMs                # net1 (Open vSwitch bridge)
+      mac: AA:BB:CC:DD:EE:11
+  # No cloud-init block: os is windows, and the template has no Cloudbase-Init.
+  resources:
+    cpu:
+      core: 2
+      socket: 1
+    memory: 4G
+    disk: 40G
