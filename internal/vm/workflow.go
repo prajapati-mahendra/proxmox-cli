@@ -37,6 +37,8 @@ type Runtime struct {
 	User    func() (string, error)
 	// Secret asks for a value with input hidden. It is nil when no terminal is available.
 	Secret func(prompt string) (string, error)
+	// Guest connects to a VM for specs.userdata. Nil means remote.Dial.
+	Guest GuestDialer
 
 	apis map[string]proxmox.API
 }
@@ -49,6 +51,10 @@ type CreateOptions struct {
 	TaskTimeout time.Duration
 	SSHCheck    bool
 	SSHTimeout  time.Duration
+	// UserDataUser and UserDataPassword are the login for specs.userdata. They come only from the CLI.
+	// The password is needed only for password login (see needsUserDataPassword).
+	UserDataUser     string
+	UserDataPassword string
 }
 
 // createSteps is the number of progress steps per VM: clone, configure, resize,
@@ -73,6 +79,11 @@ func Create(ctx context.Context, rt *Runtime, files, dirs []string, o CreateOpti
 	if err := rt.resolveCloudInitPassword(sources); err != nil {
 		return err
 	}
+	userDataPassword, err := rt.resolveUserDataPassword(sources, o)
+	if err != nil {
+		return err
+	}
+	o.UserDataPassword = userDataPassword
 	if err := rt.checkBridges(ctx, sources); err != nil {
 		return err
 	}
@@ -296,6 +307,10 @@ func (rt *Runtime) createOne(ctx context.Context, doc *VirtualMachine, o CreateO
 	cfg.Set("cores", strconv.Itoa(doc.Cores()))
 	cfg.Set("sockets", strconv.Itoa(doc.Sockets()))
 	cfg.Set("memory", memoryParam(doc))
+	if doc.Specs.Userdata != nil {
+		// The guest agent reports the VM's address for userdata. It is off unless enabled here.
+		cfg.Set("agent", "1")
+	}
 	if err := api.SetConfig(ctx, node, vmid, cfg); err != nil {
 		return 0, fmt.Errorf("configure: %w", err)
 	}
@@ -318,19 +333,33 @@ func (rt *Runtime) createOne(ctx context.Context, doc *VirtualMachine, o CreateO
 		return 0, fmt.Errorf("tags: %w", err)
 	}
 
-	bar.Step("Starting")
-	upid, err = api.Start(ctx, node, vmid)
-	if err != nil {
-		return 0, err
+	if !doc.Specs.ShouldStart() {
+		bar.Finish("Done")
+		fmt.Fprintf(rt.Stdout, "VM %d created and left stopped (startOnCreate is false)\n", vmid)
+	} else {
+		bar.Step("Starting")
+		upid, err = api.Start(ctx, node, vmid)
+		if err != nil {
+			return 0, err
+		}
+		if err := proxmox.WaitTask(ctx, api, upid, timeout, poll, func(st proxmox.TaskStatus) {
+			bar.SetPercent(int(st.PctDone * 100))
+		}); err != nil {
+			return 0, fmt.Errorf("start: %w", err)
+		}
+		if doc.Specs.Userdata != nil {
+			bar.Step("User data")
+			if err := rt.runUserDataStep(ctx, api, node, vmid, doc, o, bar); err != nil {
+				return 0, err
+			}
+		} else {
+			bar.Finish("Done")
+		}
 	}
-	if err := proxmox.WaitTask(ctx, api, upid, timeout, poll, func(st proxmox.TaskStatus) {
-		bar.SetPercent(int(st.PctDone * 100))
-	}); err != nil {
-		return 0, fmt.Errorf("start: %w", err)
-	}
-	bar.Finish("Done")
 
-	if o.SSHCheck {
+	if o.SSHCheck && !doc.Specs.ShouldStart() {
+		fmt.Fprintf(rt.Stdout, "SSH check: skipped, VM %d is not started\n", vmid)
+	} else if o.SSHCheck {
 		// Windows guests do not run SSH by default, so the SSH check cannot apply to them.
 		if IsWindowsTag(osTag) {
 			fmt.Fprintf(rt.Stdout, "SSH check: skipped for Windows VM %d\n", vmid)

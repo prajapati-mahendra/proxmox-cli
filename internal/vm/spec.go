@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -76,12 +77,74 @@ type ProxmoxRef struct {
 	ResourceGroup string `json:"resourceGroup"`
 }
 
-// Specs holds the source template, cloud-init, and resources.
+// Specs holds the source template, cloud-init, userdata, and resources.
 type Specs struct {
-	Image     Scalar     `json:"image"`
-	CloudInit *CloudInit `json:"cloud-init"`
-	Networks  []NIC      `json:"networks,omitempty"` // -> netN (list index N); optional
-	Resources Resources  `json:"resources"`
+	Image         Scalar     `json:"image"`
+	StartOnCreate *bool      `json:"startOnCreate,omitempty"` // start the VM after create; absent means true
+	CloudInit     *CloudInit `json:"cloud-init"`
+	Networks      []NIC      `json:"networks,omitempty"` // -> netN (list index N); optional
+	Userdata      *Userdata  `json:"userdata,omitempty"` // script run inside the VM after it starts
+	Resources     Resources  `json:"resources"`
+}
+
+// Userdata runs a script inside the VM. It runs only when startOnCreate is true. The VM's address
+// is found on bridge vmbr0 through the QEMU guest agent, so it is not written in the document.
+//
+// Login: the username and password are never in the document. They come from the CLI
+// (--user-data-user and --user-data-password). Auth.ClientCert and Auth.ClientKey select secure login:
+//   - os: linux: clientKey is the SSH private key path (key login over SSH).
+//   - os: windows: clientCert and clientKey are the PEM WinRM client certificate and key (over HTTPS).
+//
+// Without them, login is username and password (insecure).
+type Userdata struct {
+	// scriptFile is the content of ScriptPath, read by Parse. It is never in the document.
+	scriptFile string
+
+	Auth              *UserdataAuth `json:"auth,omitempty"`
+	Script            *string       `json:"script,omitempty"`            // inline script, uploaded to the VM and started in the background
+	ScriptPath        string        `json:"scriptPath,omitempty"`        // script file instead of script; relative paths are relative to the document's directory
+	Timeout           string        `json:"timeout,omitempty"`           // Go duration, e.g. "30m"; bounds IP lookup, login, upload, and the wait; absent means 30m
+	WaitForCompletion *bool         `json:"waitForCompletion,omitempty"` // CLI follows the script log until it finishes; absent means false
+}
+
+// ScriptContent returns the script text: the contents of ScriptPath when it is set (loaded by
+// Parse), otherwise the inline Script. It is empty when neither is set.
+func (u *Userdata) ScriptContent() string {
+	if u.ScriptPath != "" {
+		return u.scriptFile
+	}
+	if u.Script != nil {
+		return *u.Script
+	}
+	return ""
+}
+
+// UserdataAuth holds the key material for secure login. The file paths are read at run time.
+type UserdataAuth struct {
+	ClientCert string `json:"clientCert,omitempty"` // os: windows only; PEM client certificate
+	ClientKey  string `json:"clientKey,omitempty"`  // os: linux (SSH private key) or windows (PEM client key)
+}
+
+// WaitForScript reports whether the CLI should follow the userdata log until the script ends.
+func (u *Userdata) WaitForScript() bool {
+	return u != nil && u.WaitForCompletion != nil && *u.WaitForCompletion
+}
+
+// secureLogin reports whether the document selects key or certificate login for the guest.
+func (u *Userdata) secureLogin(osLabel string) bool {
+	if u == nil || u.Auth == nil {
+		return false
+	}
+	if osLabel == OSWindows {
+		return u.Auth.ClientCert != "" && u.Auth.ClientKey != ""
+	}
+	return u.Auth.ClientKey != ""
+}
+
+// ShouldStart reports whether the VM is started at the end of create. The default is true, which
+// keeps the behaviour of documents written before startOnCreate existed.
+func (s Specs) ShouldStart() bool {
+	return s.StartOnCreate == nil || *s.StartOnCreate
 }
 
 // NIC is one virtual network interface attached to the VM. The list index in
@@ -294,6 +357,18 @@ func Parse(path string, data []byte) (*VirtualMachine, error) {
 	if err := dec.Decode(&doc); err != nil {
 		return nil, fmt.Errorf("invalid document: %s", strings.TrimPrefix(err.Error(), "json: "))
 	}
+	if ud := doc.Specs.Userdata; ud != nil && ud.ScriptPath != "" {
+		// A relative scriptPath is relative to the document, so the file moves with it.
+		p := expandHome(ud.ScriptPath)
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(filepath.Dir(path), p)
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return nil, fmt.Errorf("specs.userdata.scriptPath: cannot read %s: %v", p, err)
+		}
+		ud.scriptFile = string(b)
+	}
 	return &doc, nil
 }
 
@@ -303,6 +378,9 @@ func rejectYAMLPassword(doc []byte) error {
 	var probe struct {
 		Specs struct {
 			CloudInit map[string]json.RawMessage `json:"cloud-init"`
+			Userdata  struct {
+				Auth map[string]json.RawMessage `json:"auth"`
+			} `json:"userdata"`
 		} `json:"specs"`
 	}
 	if json.Unmarshal(doc, &probe) != nil {
@@ -311,6 +389,12 @@ func rejectYAMLPassword(doc []byte) error {
 	if _, ok := probe.Specs.CloudInit["password"]; ok {
 		return errors.New("specs.cloud-init.password is not allowed in a document: " +
 			"set TPX_CLOUD_INIT_PASSWORD or enter the password at the prompt")
+	}
+	for _, key := range []string{"username", "password"} {
+		if _, ok := probe.Specs.Userdata.Auth[key]; ok {
+			return fmt.Errorf("specs.userdata.auth.%s is not allowed in a document: "+
+				"pass --user-data-%s on the command line", key, map[string]string{"username": "user", "password": "password"}[key])
+		}
 	}
 	return nil
 }
@@ -380,6 +464,7 @@ func Validate(vm *VirtualMachine) []FieldError {
 		add("specs.image", "must be a numeric template VM ID")
 	}
 	validateOS(vm, add)
+	validateUserData(vm, add)
 	// When specs.networks is set, every ipconfigN must have a matching networks[N].
 	if ci := vm.Specs.CloudInit; ci != nil && ci.Network != nil && len(vm.Specs.Networks) > 0 {
 		for num := range ci.Network.IPConfigs {

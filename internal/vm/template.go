@@ -5,6 +5,9 @@ package vm
 func Template() VirtualMachine {
 	cores, sockets := 1, 1
 	ciUpgrade := false
+	startOnCreate := true
+	waitForCompletion := false
+	script := "<script-to-run-on-first-boot>"
 	return VirtualMachine{
 		APIVersion: APIVersion,
 		Kind:       Kind,
@@ -24,7 +27,8 @@ func Template() VirtualMachine {
 			},
 		},
 		Specs: Specs{
-			Image: "<source-template-id>",
+			Image:         "<source-template-id>",
+			StartOnCreate: &startOnCreate,
 			Networks: []NIC{
 				{Bridge: "<bridge-name>"}, // add "mac: <mac-address>" to set a fixed MAC (optional)
 			},
@@ -32,13 +36,21 @@ func Template() VirtualMachine {
 				Username: "<ci-username>",
 				SSH:      &SSH{PublicKey: "<path-or-inline-key>"},
 				Network: &Network{
+					// A static IP takes CIDR notation (no subnet field); use "dhcp" to skip the gateway.
 					IPConfigs: map[int]IPConfig{
-						0: {IP: "<ip-address/cidr or dhcp>", Subnet: "<prefix-length>", Gateway: "<gateway-ip>"},
+						0: {IP: "<ip-address/cidr>", Gateway: "<gateway-ip>"},
 					},
 					Nameserver:   "<dns-server-ip>",
 					SearchDomain: "<dns-search-domain>",
 				},
 				CIUpgrade: &ciUpgrade,
+			},
+			// Runs after the VM starts. Login is set with --user-data-user and --user-data-password
+			// (or the secure-login fields in userdata.auth). Remove the block if no script is needed.
+			Userdata: &Userdata{
+				Script:            &script,
+				Timeout:           "30m",
+				WaitForCompletion: &waitForCompletion,
 			},
 			Resources: Resources{
 				CPU:    CPU{Core: &cores, Socket: &sockets},

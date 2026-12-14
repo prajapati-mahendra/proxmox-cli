@@ -1,0 +1,45 @@
+{
+  "apiVersion": "tpx/v1beta1",
+  "kind": "VirtualMachine",
+  "metadata": {
+    "name": "web-02",
+    "proxmox": {
+      "env": "staging",
+      "node": "pve1",
+      "resourceGroup": "default-pool"
+    },
+    "labels": {
+      "os": "linux",
+      "createdBy": "alice",
+      "templateId": "9000",
+      "team": "platform"
+    }
+  },
+  "specs": {
+    "image": 9000,
+    "startOnCreate": true,
+    "cloud-init": {
+      "username": "ubuntu",
+      "ssh": {
+        "publicKey": "~/.ssh/id_ed25519.pub"
+      },
+      "ciupgrade": false
+    },
+    "userdata": {
+      "auth": {
+        "clientKey": "~/.ssh/id_ed25519"
+      },
+      "script": "#!/bin/bash\nset -euo pipefail\napt-get update\napt-get install -y nginx\n",
+      "timeout": "45m",
+      "waitForCompletion": true
+    },
+    "resources": {
+      "cpu": {
+        "core": 2,
+        "socket": 1
+      },
+      "memory": "4G",
+      "disk": "20G"
+    }
+  }
+}

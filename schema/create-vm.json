@@ -92,6 +92,304 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "required": [
+          "specs"
+        ],
+        "properties": {
+          "specs": {
+            "required": [
+              "startOnCreate"
+            ],
+            "properties": {
+              "startOnCreate": {
+                "const": false
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "specs": {
+            "not": {
+              "required": [
+                "userdata"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "metadata"
+        ],
+        "properties": {
+          "metadata": {
+            "required": [
+              "labels"
+            ],
+            "properties": {
+              "labels": {
+                "required": [
+                  "os"
+                ],
+                "properties": {
+                  "os": {
+                    "const": "linux"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "specs": {
+            "properties": {
+              "userdata": {
+                "properties": {
+                  "auth": {
+                    "properties": {
+                      "clientCert": false
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "required": [
+              "metadata"
+            ],
+            "properties": {
+              "metadata": {
+                "required": [
+                  "labels"
+                ],
+                "properties": {
+                  "labels": {
+                    "required": [
+                      "os"
+                    ],
+                    "properties": {
+                      "os": {
+                        "const": "linux"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": [
+              "specs"
+            ],
+            "properties": {
+              "specs": {
+                "required": [
+                  "userdata"
+                ],
+                "properties": {
+                  "userdata": {
+                    "required": [
+                      "auth"
+                    ],
+                    "properties": {
+                      "auth": {
+                        "required": [
+                          "clientKey"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "specs": {
+            "required": [
+              "cloud-init"
+            ],
+            "properties": {
+              "cloud-init": {
+                "required": [
+                  "ssh"
+                ],
+                "properties": {
+                  "ssh": {
+                    "required": [
+                      "publicKey"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "required": [
+              "metadata"
+            ],
+            "properties": {
+              "metadata": {
+                "required": [
+                  "labels"
+                ],
+                "properties": {
+                  "labels": {
+                    "required": [
+                      "os"
+                    ],
+                    "properties": {
+                      "os": {
+                        "const": "windows"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": [
+              "specs"
+            ],
+            "properties": {
+              "specs": {
+                "required": [
+                  "userdata"
+                ],
+                "properties": {
+                  "userdata": {
+                    "required": [
+                      "auth"
+                    ],
+                    "properties": {
+                      "auth": {
+                        "required": [
+                          "clientKey"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "specs": {
+            "properties": {
+              "userdata": {
+                "properties": {
+                  "auth": {
+                    "required": [
+                      "clientCert"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "required": [
+              "metadata"
+            ],
+            "properties": {
+              "metadata": {
+                "required": [
+                  "labels"
+                ],
+                "properties": {
+                  "labels": {
+                    "required": [
+                      "os"
+                    ],
+                    "properties": {
+                      "os": {
+                        "const": "windows"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": [
+              "specs"
+            ],
+            "properties": {
+              "specs": {
+                "required": [
+                  "userdata"
+                ],
+                "properties": {
+                  "userdata": {
+                    "required": [
+                      "auth"
+                    ],
+                    "properties": {
+                      "auth": {
+                        "required": [
+                          "clientCert"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "specs": {
+            "properties": {
+              "userdata": {
+                "properties": {
+                  "auth": {
+                    "required": [
+                      "clientKey"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "properties": {
@@ -374,6 +672,11 @@
             }
           }
         },
+        "startOnCreate": {
+          "type": "boolean",
+          "default": true,
+          "description": "Start the VM at the end of create. Default true. Userdata runs only when this is true; when false, the VM is left stopped and specs.userdata must be omitted."
+        },
         "resources": {
           "type": "object",
           "required": [
@@ -419,6 +722,64 @@
               "description": "Disk size. Must be <int>G or <int>M. G = GiB, M = MiB. The disk is never shrunk below the template's size."
             }
           }
+        },
+        "userdata": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Script run inside the VM after it starts, when startOnCreate is true. The VM's address is found on bridge vmbr0 through the QEMU guest agent, so it is not set here. The username and password come from the CLI (--user-data-user, --user-data-password), never from this file.",
+          "properties": {
+            "auth": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Key material for secure login. Omit for username and password login (insecure).",
+              "properties": {
+                "clientCert": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "os: windows only. Path to the PEM WinRM client certificate. Requires clientKey."
+                },
+                "clientKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "os: linux: path to the SSH private key (secure key login; needs cloud-init.ssh.publicKey). os: windows: path to the PEM client key; requires clientCert."
+                }
+              }
+            },
+            "script": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1048576,
+              "description": "Script uploaded to the VM and started in the background: bash for os: linux, PowerShell for os: windows. Limit 1 MiB."
+            },
+            "scriptPath": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Path to a script file instead of script (set exactly one). Relative paths are relative to the YAML file's directory. The file is read when the document is loaded."
+            },
+            "timeout": {
+              "type": "string",
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$",
+              "default": "30m",
+              "description": "Go duration such as \"30m\" or \"1h30m\". Bounds the IP lookup, login, upload, and the wait for the script."
+            },
+            "waitForCompletion": {
+              "type": "boolean",
+              "default": false,
+              "description": "When true, the CLI follows the script log until it finishes and exits non-zero if the script fails. On os: windows the scheduled task is removed afterwards. When false, the CLI returns once the script is started and the task stays registered."
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "script"
+              ]
+            },
+            {
+              "required": [
+                "scriptPath"
+              ]
+            }
+          ]
         }
       },
       "description": "Compute, disk, and network settings. cloud-init is required when metadata.labels.os is linux and must be omitted when it is windows."

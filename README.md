@@ -193,7 +193,9 @@ Environment names may contain only letters, digits, `_`, and `-`.
 
 `tpx get vm template` prints a starter document. Placeholders such as
 `<vm-name>` must be replaced before the file will validate. Sample documents
-are in [`examples/`](examples/) (`vm.yaml` and `vm.json`).
+are in [`examples/`](examples/). `vm.yaml` and `vm.json` are the basic pair; the
+`*-userdata-*` and `windows-userdata.yaml` files show `specs.userdata`, and the
+`*-two-networks.yaml` files show `specs.networks`.
 
 ```yaml
 apiVersion: tpx/v1beta1
@@ -219,7 +221,6 @@ specs:
     - bridge: DTPVLANS
   cloud-init:                        # required for os: linux; must be omitted for os: windows
     username: ubuntu                 # required for os: linux
-    password: change-me              # required for os: linux
     ssh:
       publicKey: ~/.ssh/id_ed25519.pub   # file path or inline public key
     network:

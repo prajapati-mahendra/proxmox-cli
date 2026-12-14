@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../schema/create-vm.json
+# Linux VM whose first-boot script is read from a file. A relative scriptPath is resolved
+# against this document's directory, so scripts/first-boot.sh must stay next to it.
+# Login is username and password (insecure), taken from --user-data-user and --user-data-password.
+apiVersion: tpx/v1beta1
+kind: VirtualMachine
+metadata:
+  name: web-11
+  proxmox:
+    env: staging
+    node: pve1
+    resourceGroup: default-pool
+  labels:
+    os: linux
+    createdBy: alice
+    templateId: "9000"
+    team: platform
+specs:
+  image: 9000
+  cloud-init:
+    username: ubuntu
+    ciupgrade: false
+  userdata:
+    scriptPath: scripts/first-boot.sh   # use scriptPath or script, not both
+  resources:
+    cpu:
+      core: 1
+      socket: 1
+    memory: 2G
+    disk: 20G

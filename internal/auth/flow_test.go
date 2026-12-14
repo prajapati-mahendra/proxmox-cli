@@ -41,6 +41,10 @@ func (s stubAPI) TaskLog(context.Context, string, int) ([]proxmox.LogEntry, erro
 }
 func (s stubAPI) ListBridges(context.Context, string) ([]string, error) { return nil, nil }
 
+func (s stubAPI) GuestInterfaces(context.Context, string, int) ([]proxmox.GuestInterface, error) {
+	return nil, nil
+}
+
 func factoryWith(err error) APIFactory {
 	return func(proxmox.Connection) (proxmox.API, error) { return stubAPI{err: err}, nil }
 }

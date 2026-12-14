@@ -40,6 +40,7 @@ var (
 	EnvHome              = EnvName("HOME")
 	EnvCloudInitUsername = EnvName("CLOUD_INIT_USERNAME")
 	EnvCloudInitPassword = EnvName("CLOUD_INIT_PASSWORD")
+	EnvWinRMPassword     = EnvName("WINRM_PASSWORD")
 )
 
 var envNamePattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)

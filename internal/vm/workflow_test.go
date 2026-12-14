@@ -80,6 +80,9 @@ func (f *fakeAPI) TaskLog(context.Context, string, int) ([]proxmox.LogEntry, err
 func (f *fakeAPI) ListBridges(context.Context, string) ([]string, error) {
 	return f.bridges, nil
 }
+func (f *fakeAPI) GuestInterfaces(context.Context, string, int) ([]proxmox.GuestInterface, error) {
+	return nil, nil
+}
 
 func (f *fakeAPI) count(prefix string) int {
 	n := 0

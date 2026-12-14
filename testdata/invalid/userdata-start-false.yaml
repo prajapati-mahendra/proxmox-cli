@@ -1,0 +1,25 @@
+apiVersion: tpx/v1beta1
+kind: VirtualMachine
+metadata:
+  name: web-10
+  proxmox:
+    env: staging
+    node: pve1
+    resourceGroup: default-pool
+  labels:
+    os: linux
+    templateId: "9000"
+    team: platform
+specs:
+  image: 9000
+  startOnCreate: false
+  cloud-init:
+    username: ubuntu
+    ciupgrade: false
+  userdata:
+    script: echo hi
+  resources:
+    cpu:
+      core: 1
+    memory: 2G
+    disk: 20G

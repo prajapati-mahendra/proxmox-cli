@@ -359,6 +359,8 @@ func runCreate(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 	taskTimeout := fs.Duration("task-timeout", 15*time.Minute, "maximum wait for each Proxmox task")
 	sshCheck := fs.Bool("ssh-check", false, "after start, verify SSH login with the cloud-init user and password")
 	sshTimeout := fs.Duration("ssh-timeout", 5*time.Minute, "maximum wait for the SSH check")
+	userDataUser := fs.String("user-data-user", "", "login user for specs.userdata (SSH or WinRM); required when a document has specs.userdata")
+	userDataPassword := fs.String("user-data-password", "", "login password for specs.userdata; only used when the document selects password login (asked for in a terminal if omitted)")
 	pos, err := parseFlags(fs, args[1:])
 	if err != nil {
 		return usageErr("%v", err)
@@ -374,9 +376,11 @@ func runCreate(ctx context.Context, args []string, stdin io.Reader, stdout, stde
 		return err
 	}
 	return vm.Create(ctx, rt, files, dirs, vm.CreateOptions{
-		TaskTimeout: *taskTimeout,
-		SSHCheck:    *sshCheck,
-		SSHTimeout:  *sshTimeout,
+		TaskTimeout:      *taskTimeout,
+		SSHCheck:         *sshCheck,
+		SSHTimeout:       *sshTimeout,
+		UserDataUser:     *userDataUser,
+		UserDataPassword: *userDataPassword,
 	})
 }
 

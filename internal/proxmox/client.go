@@ -71,6 +71,20 @@ type API interface {
 	TaskStatus(ctx context.Context, upid string) (TaskStatus, error)
 	TaskLog(ctx context.Context, upid string, start int) ([]LogEntry, error)
 	ListBridges(ctx context.Context, node string) ([]string, error)
+	GuestInterfaces(ctx context.Context, node string, vmid int) ([]GuestInterface, error)
+}
+
+// GuestInterface is one network interface as reported by the QEMU guest agent.
+type GuestInterface struct {
+	Name            string        `json:"name"`
+	HardwareAddress string        `json:"hardware-address"`
+	IPAddresses     []GuestIPAddr `json:"ip-addresses"`
+}
+
+// GuestIPAddr is one address on a guest interface.
+type GuestIPAddr struct {
+	Address string `json:"ip-address"`
+	Type    string `json:"ip-address-type"` // "ipv4" or "ipv6"
 }
 
 // LogEntry is one line from a Proxmox task log.
@@ -350,6 +364,19 @@ func (c *Client) ListBridges(ctx context.Context, node string) ([]string, error)
 		}
 	}
 	return out, nil
+}
+
+// GuestInterfaces asks the QEMU guest agent for the VM's network interfaces. It fails while the
+// agent is not running, so callers retry until the VM is up.
+func (c *Client) GuestInterfaces(ctx context.Context, node string, vmid int) ([]GuestInterface, error) {
+	var out struct {
+		Result []GuestInterface `json:"result"`
+	}
+	path := fmt.Sprintf("/nodes/%s/qemu/%d/agent/network-get-interfaces", url.PathEscape(node), vmid)
+	if err := c.do(ctx, http.MethodGet, path, nil, &out); err != nil {
+		return nil, err
+	}
+	return out.Result, nil
 }
 
 // IsBridgeType reports whether a Proxmox network type is a bridge that a VM NIC can attach to.

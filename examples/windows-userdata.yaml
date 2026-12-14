@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../schema/create-vm.json
+# Windows VM that runs a PowerShell script after it starts. Windows templates have no
+# cloud-init, so the block is omitted. auth.clientCert and auth.clientKey select WinRM over
+# HTTPS with a client certificate. The script is started in the background; the CLI waits
+# for it to finish because waitForCompletion is true.
+apiVersion: tpx/v1beta1
+kind: VirtualMachine
+metadata:
+  name: win-03
+  proxmox:
+    env: staging
+    node: prxmx-stage01
+    resourceGroup: aftermath_admin/aftermath
+  labels:
+    os: windows
+    createdBy: alice
+    templateId: "9991010"            # Windows Server 2022 template
+    team: tas
+specs:
+  image: 9991010
+  userdata:
+    auth:
+      clientCert: ~/certs/winrm-client.pem
+      clientKey: ~/certs/winrm-client-key.pem
+    script: |
+      Write-Output "configuring host"
+    waitForCompletion: true
+  resources:
+    cpu:
+      core: 2
+      socket: 1
+    memory: 4G
+    disk: 40G
